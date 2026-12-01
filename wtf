@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Credit Rating Migration Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, exact, like a rating agency's timetable of risk
+   IDEA: a departures board where each rating grade "departs" to where it lands next year
+   PICTURE: the live outcome bars for the chosen grade, large, next to its inputs
+   COLOUR and TYPE: white, black, signal red for downgrade/default, one grey; Archivo wide
+   LAYOUT: strict left edge, tabs as a timetable header, result left-heavy, stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f1f1f1);--mut:light-dark(#666,#a3a3a3);--line:light-dark(#d9d9d9,#2d2d2d);--red:#e4002b;--pale:light-dark(#f3f3f3,#191919);--ok:light-dark(#111,#f1f1f1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+header.band{padding-bottom:0}
+.top{border-top:8px solid var(--ink);padding-top:18px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+h1{font-size:clamp(30px,4.6vw,50px);line-height:1.05;margin:0;font-stretch:112%;font-weight:800;text-wrap:balance;max-width:20ch}
+.sub{color:var(--mut);max-width:62ch;margin:14px 0 0}
+nav{display:flex;flex-wrap:wrap;gap:0;margin-top:26px;border-bottom:2px solid var(--ink)}
+nav a{flex:none;padding:12px 16px;min-height:44px;color:var(--ink);text-decoration:none;font-weight:700;border-bottom:4px solid transparent;margin-bottom:-2px}
+nav a[aria-current=true]{border-color:var(--red)}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+section{display:none}section.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:24px;line-height:1.15;margin:0 0 6px;font-stretch:112%;font-weight:800}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+label{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+input[type=number],select{width:100%;font:inherit;font-size:16px;padding:10px 12px;min-height:44px;border:2px solid var(--ink);border-radius:0;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
+.seg{display:flex;flex-wrap:wrap;border:2px solid var(--ink)}
+.seg button{flex:1 1 auto;font:inherit;font-weight:700;min-height:44px;padding:8px 10px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button+button{border-left:2px solid var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chk{display:flex;gap:10px;align-items:center;font-weight:600;font-size:14px;margin-top:16px;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--red)}
+.big{display:flex;flex-wrap:wrap;gap:18px 36px;margin:4px 0 22px}
+.big div{min-width:120px}
+.big b{display:block;font-size:clamp(34px,5vw,56px);line-height:1;font-stretch:112%;font-weight:800;white-space:nowrap}
+.big span{font-size:13px;color:var(--mut)}
+.big .r b{color:var(--red)}
+.rows{border-top:2px solid var(--ink)}
+.row{display:grid;grid-template-columns:4.2em minmax(0,1fr) 4.6em;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.row .g{font-weight:800;font-stretch:112%}
+.bar{height:22px;background:var(--pale);position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ink);transition:width .35s}
+.row.dn .bar i{background:var(--red)}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row.me .g::after{content:" now";font-size:11px;font-weight:600;color:var(--mut)}
+.fig{position:relative;min-height:320px;border-top:2px solid var(--ink)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;margin-top:10px}
+.legend i{display:inline-block;width:22px;height:4px;vertical-align:middle;margin-right:6px}
+.wsum{font-size:14px;margin-top:10px;font-weight:700}
+.wsum.bad{color:var(--red)}
+.gauge{height:28px;background:var(--pale);position:relative;margin:8px 0 6px}
+.gauge i{position:absolute;inset:0 auto 0 0;transition:width .35s}
+.ticks{position:relative;height:18px;font-size:12px;color:var(--mut)}.ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+ul.flags{list-style:none;padding:0;margin:18px 0 0;border-top:2px solid var(--ink)}
+ul.flags li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+ul.flags li b{font-size:18px;line-height:1.3}
+ul.flags li.on b{color:var(--red)}
+ul.flags li small{display:block;color:var(--mut);font-size:13px}
+.tag{display:inline-block;padding:3px 10px;font-weight:800;font-size:14px;border:2px solid currentColor}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+thead th{border-bottom:2px solid var(--ink);font-size:13px;cursor:pointer;user-select:none;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td button{font:inherit;font-size:14px;font-weight:700;min-height:40px;padding:6px 12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.hi{color:var(--red);font-weight:800}
+input#q{max-width:320px;margin-bottom:12px}
+footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.bar i,.gauge i{transition:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<header class="band">
+ <div class="top"><span style="font-weight:700">COEP Technological University, Pune · MDM/BFSI Minor Project · Group 18</span></div>
+ <h1>Credit rating migration and downgrade early warning</h1>
+ <p class="sub">Pick a rating and see where it is likely to be after one to three years, test a debt fund, and check a company for downgrade warning signs. Everything runs in your browser.</p>
+ <nav aria-label="Sections">
+  <a href="#migration" data-t="migration">Rating movement</a>
+  <a href="#fund" data-t="fund">Debt fund</a>
+  <a href="#checker" data-t="checker">Downgrade checker</a>
+  <a href="#watchlist" data-t="watchlist">Watchlist</a>
+ </nav>
+</header>
+
+<main>
+<section class="band" id="s-migration">
+ <div class="grid">
+  <div>
+   <h2>Where does a rating go?</h2>
+   <label for="mg">Rating today</label>
+   <select id="mg"></select>
+   <label for="my">Years ahead: <span id="myv">1</span></label>
+   <input type="range" id="my" min="1" max="3" step="1" value="1">
+   <label>Transition table</label>
+   <div class="seg" data-k="mreg"></div>
+   <p class="note">Base = calm FY15–25. Long run = FY89–25. Incl. INC = also counts companies that stopped cooperating with the agency.</p>
+  </div>
+  <div>
+   <div class="big" id="mbig"></div>
+   <div class="rows" id="mrows"></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="s-fund">
+ <div class="grid">
+  <div>
+   <h2>How fast does a fund weaken?</h2>
+   <p class="note" style="margin-top:0">Set the fund's holdings by rating (%). Bonds are held, not replaced.</p>
+   <div id="wins"></div>
+   <div class="wsum" id="wsum"></div>
+   <div class="seg" style="margin-top:14px" id="presets">
+    <button data-p="10,35,35,15,5">Credit risk</button><button data-p="40,45,15,0,0">Safe</button><button data-p="0,10,30,45,15">Aggressive</button>
+   </div>
+  </div>
+  <div>
+   <div class="big" id="fbig"></div>
+   <div class="fig"><svg id="fsvg" role="img" aria-label="Share of fund below investment grade over three years"></svg></div>
+   <div class="legend"><span><i style="background:var(--ink)"></i>Base</span><span><i style="background:var(--mut)"></i>Long run</span><span><i style="background:var(--red)"></i>Incl. INC</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="s-checker">
+ <div class="grid">
+  <form id="cf" autocomplete="off">
+   <h2>Check a company</h2>
+   <p class="note" style="margin-top:0" id="cname">Enter numbers from a rating rationale.</p>
+   <label for="ip">Interest coverage, last year (x)</label><input type="number" id="ip" step="0.01" min="0" value="4.2">
+   <label for="ic">Interest coverage, this year (x)</label><input type="number" id="ic" step="0.01" min="0" value="3.1">
+   <label for="rp">Revenue last year (₹ crore)</label><input type="number" id="rp" step="1" min="1" value="500">
+   <label for="rc">Revenue this year (₹ crore)</label><input type="number" id="rc" step="1" min="0" value="505">
+   <label for="gr">Gearing, debt to equity (x)</label><input type="number" id="gr" step="0.01" min="0.01" value="0.8">
+   <label for="lq">Liquidity view</label>
+   <select id="lq"><option>Strong</option><option selected>Adequate</option><option>Stretched</option><option>Poor</option></select>
+   <label class="chk"><input type="checkbox" id="ng"> On Negative outlook</label>
+  </form>
+  <div>
+   <div class="big" id="cbig"></div>
+   <div class="gauge"><i id="gi"></i></div>
+   <div class="ticks"><span style="left:0">0 low</span><span style="left:35%">35 watch</span><span style="left:60%">60 high</span><span style="left:100%">100</span></div>
+   <ul class="flags" id="flist"></ul>
+   <p class="note">Score from a logistic regression trained on 400 synthetic companies built to match the medians in our report (interest coverage 2.7x vs 4.5x, revenue growth 1% vs 11%, Negative outlook 27% vs 9%). It is a teaching tool, not a real probability.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="s-watchlist">
+ <h2>Synthetic watchlist</h2>
+ <p class="note" style="margin-top:0">20 made-up companies scored by the same model. Click a heading to sort, or “Check” to open one in the checker.</p>
+ <label for="q" style="margin-top:14px">Search</label><input type="search" id="q" placeholder="Company or sector" style="width:100%;font:inherit;padding:10px 12px;min-height:44px;border:2px solid var(--ink);background:var(--bg);color:var(--ink)">
+ <div class="scroll"><table class="stack" id="wt"><thead><tr><th data-s="name">Company</th><th data-s="grade">Rating</th><th class="n" data-s="icr">Coverage (x)</th><th class="n" data-s="rev">Rev. growth</th><th class="n" data-s="flags">Flags</th><th class="n" data-s="score">Score</th><th></th></tr></thead><tbody></tbody></table></div>
+</section>
+</main>
+<footer class="band">Transition tables: CRISIL Default and Rating Transition Study (published averages, FY15–25, FY89–25, FY15–25 incl. INC). Company data on this page is synthetic. Educational only, not investment advice. Group 18: Ansh Pandita, Mayank Airy, Abhinav Patil · Guide: Mr. Rohan Bhase.</footer>
+
+<script>
+{
+const D={"grades": ["AAA", "AA", "A", "BBB", "BB", "B", "C"], "M": {"base": [[0.988801, 0.011099, 0.0001, 0.0, 0.0, 0.0, 0.0, 0.0], [0.022802, 0.959696, 0.016602, 0.0003, 0.0001, 0.0, 0.0, 0.0005], [0.0017, 0.0365, 0.9314, 0.0284, 0.0011, 0.0002, 0.0, 0.0007], [0.0, 0.0006, 0.035604, 0.917392, 0.040704, 0.0009, 0.0002, 0.0046], [0.0, 0.0, 0.0001, 0.043604, 0.890589, 0.036104, 0.001, 0.028603], [0.0, 0.0, 0.0, 0.0004, 0.0912, 0.8204, 0.004, 0.084], [0.0, 0.0, 0.0002, 0.0, 0.006801, 0.210821, 0.532353, 0.249825], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]], "longrun": [[0.9813, 0.0187, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0191, 0.9469, 0.0298, 0.0026, 0.0009, 0.0002, 0.0001, 0.0004], [0.0011, 0.0353, 0.914, 0.0386, 0.0069, 0.0006, 0.001, 0.0025], [0.0, 0.0006, 0.032693, 0.905919, 0.05069, 0.0022, 0.0011, 0.006799], [0.0, 0.0001, 0.0001, 0.041204, 0.885589, 0.037104, 0.0025, 0.033403], [0.0, 0.0, 0.0, 0.0004, 0.0838, 0.8278, 0.0046, 0.0834], [0.0, 0.0, 0.0001, 0.0012, 0.0136, 0.182, 0.5838, 0.2193], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]], "inc": [[0.9888, 0.0111, 0.0001, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0228, 0.9591, 0.0168, 0.0003, 0.0005, 0.0, 0.0, 0.0005], [0.0017, 0.036196, 0.923108, 0.030297, 0.007699, 0.0003, 0.0, 0.0007], [0.0, 0.0006, 0.032997, 0.856314, 0.10299, 0.0024, 0.0004, 0.0043], [0.0, 0.0, 0.0003, 0.032, 0.7759, 0.1706, 0.0008, 0.0204], [0.0, 0.0, 0.0001, 0.0016, 0.030897, 0.930807, 0.0017, 0.034897], [0.0, 0.0, 0.0001, 0.0, 0.0023, 0.074, 0.8079, 0.1157], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]]}, "coef": [-1.0387, -1.651, 1.2486, 1.3589, 0.8498, -0.2826], "b0": 0.5716, "companies": [{"name": "Aarav Infra (synthetic)", "sector": "Infra", "grade": "A-", "icr_prev": 4.62, "icr": 4.06, "rev": -3.4, "gear": 0.45, "neg": false, "liq": true}, {"name": "Bhoomi Textiles (synthetic)", "sector": "Textile", "grade": "BBB-", "icr_prev": 5.25, "icr": 4.89, "rev": 14.7, "gear": 0.28, "neg": false, "liq": false}, {"name": "Coastal Pharma (synthetic)", "sector": "Pharma", "grade": "A+", "icr_prev": 3.67, "icr": 5.86, "rev": 2.1, "gear": 0.26, "neg": false, "liq": false}, {"name": "Deccan Steel Works (synthetic)", "sector": "Steel", "grade": "BBB", "icr_prev": 6.49, "icr": 5.33, "rev": 19.8, "gear": 0.74, "neg": true, "liq": false}, {"name": "Everest Agro (synthetic)", "sector": "Agro", "grade": "BBB-", "icr_prev": 5.26, "icr": 4.55, "rev": -7.3, "gear": 0.41, "neg": false, "liq": false}, {"name": "Falcon Logistics (synthetic)", "sector": "Logistics", "grade": "BBB", "icr_prev": 9.23, "icr": 8.37, "rev": 12.7, "gear": 0.42, "neg": false, "liq": false}, {"name": "Ganga Chemicals (synthetic)", "sector": "Chemicals", "grade": "A-", "icr_prev": 6.0, "icr": 4.89, "rev": 24.9, "gear": 0.37, "neg": false, "liq": false}, {"name": "Himalaya Foods (synthetic)", "sector": "Food", "grade": "BB", "icr_prev": 3.18, "icr": 2.21, "rev": 6.9, "gear": 0.84, "neg": false, "liq": false}, {"name": "Indus Auto Parts (synthetic)", "sector": "Auto", "grade": "BB-", "icr_prev": 8.15, "icr": 8.74, "rev": 6.4, "gear": 0.13, "neg": false, "liq": false}, {"name": "Jaipur Ceramics (synthetic)", "sector": "Ceramics", "grade": "BBB", "icr_prev": 2.38, "icr": 2.43, "rev": -0.3, "gear": 0.27, "neg": false, "liq": false}, {"name": "Kaveri Power Tech (synthetic)", "sector": "Power", "grade": "BBB-", "icr_prev": 4.41, "icr": 4.0, "rev": 27.7, "gear": 0.34, "neg": false, "liq": false}, {"name": "Lotus Packaging (synthetic)", "sector": "Packaging", "grade": "BB", "icr_prev": 3.4, "icr": 1.62, "rev": 0.6, "gear": 0.56, "neg": true, "liq": true}, {"name": "Malabar Spices (synthetic)", "sector": "Food", "grade": "A-", "icr_prev": 4.03, "icr": 4.79, "rev": 19.3, "gear": 0.24, "neg": false, "liq": false}, {"name": "Narmada Cables (synthetic)", "sector": "Cables", "grade": "BB", "icr_prev": 3.75, "icr": 3.36, "rev": 5.2, "gear": 0.45, "neg": false, "liq": false}, {"name": "Orion EPC (synthetic)", "sector": "EPC", "grade": "A-", "icr_prev": 3.51, "icr": 2.88, "rev": 10.3, "gear": 0.43, "neg": false, "liq": false}, {"name": "Pune Precision (synthetic)", "sector": "Engineering", "grade": "BB+", "icr_prev": 5.0, "icr": 3.99, "rev": 1.8, "gear": 1.67, "neg": true, "liq": false}, {"name": "Quartz Glass (synthetic)", "sector": "Glass", "grade": "A", "icr_prev": 5.33, "icr": 4.25, "rev": 3.7, "gear": 1.16, "neg": false, "liq": true}, {"name": "Rann Salt Works (synthetic)", "sector": "Mining", "grade": "A-", "icr_prev": 5.68, "icr": 4.33, "rev": 15.4, "gear": 1.21, "neg": true, "liq": true}, {"name": "Sahyadri Dairy (synthetic)", "sector": "Dairy", "grade": "BBB", "icr_prev": 5.68, "icr": 4.33, "rev": 15.4, "gear": 1.21, "neg": true, "liq": true}, {"name": "Tapi Polymers (synthetic)", "sector": "Plastics", "grade": "BBB", "icr_prev": 2.37, "icr": 2.32, "rev": 12.1, "gear": 1.41, "neg": false, "liq": false}]};
+const G=[...D.grades,'D'];
+const REG={base:'Base',longrun:'Long run',inc:'Incl. INC'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,v,k)=>s+v*B[k][j],0)));
+const pow=(M,n)=>{let R=M;for(let i=1;i<n;i++)R=mul(R,M);return R};
+const vm=(v,M)=>M[0].map((_,j)=>v.reduce((s,x,k)=>s+x*M[k][j],0));
+const pc=(x,d=2)=>(x*100).toFixed(d)+'%';
+const st={mreg:'base'};
+try{Object.assign(st,JSON.parse(localStorage.getItem('g18')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('g18',JSON.stringify(st))}catch(e){}};
+
+/* tabs */
+const tabs=['migration','fund','checker','watchlist'];
+function route(){const t=tabs.includes(location.hash.slice(1))?location.hash.slice(1):'migration';
+ tabs.forEach(x=>{$('s-'+x).classList.toggle('on',x===t);document.querySelector(`nav a[data-t=${x}]`).setAttribute('aria-current',x===t)});
+ if(t==='fund')drawFund();}
+addEventListener('hashchange',route);
+
+/* migration */
+$('mg').innerHTML=D.grades.map(g=>`<option ${g===(st.mg||'BBB')?'selected':''}>${g}</option>`).join('');
+$('my').value=st.my||1;
+document.querySelectorAll('.seg[data-k]').forEach(sg=>{sg.innerHTML=Object.entries(REG).map(([k,v])=>`<button type="button" data-v="${k}">${v}</button>`).join('');
+ sg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st[sg.dataset.k]=b.dataset.v;save();renderMig()})});
+function renderMig(){
+ const g=$('mg').value,n=+$('my').value,i=G.indexOf(g);st.mg=g;st.my=n;save();$('myv').textContent=n;
+ document.querySelectorAll('.seg[data-k=mreg] button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.mreg));
+ const row=pow(D.M[st.mreg],n)[i];
+ const same=row[i],down=row.slice(i+1,7).reduce((a,b)=>a+b,0),def=row[7],below=row.slice(4).reduce((a,b)=>a+b,0);
+ $('mbig').innerHTML=`<div><b>${pc(same,1)}</b><span>stay ${g}</span></div><div class="r"><b>${pc(down,1)}</b><span>downgraded</span></div><div class="r"><b>${pc(def,2)}</b><span>default</span></div>`+(i<4?`<div class="r"><b>${pc(below,1)}</b><span>fall below BBB</span></div>`:'');
+ const mx=Math.max(...row);
+ $('mrows').innerHTML=G.map((x,j)=>`<div class="row ${j>i?'dn':''} ${j===i?'me':''}"><span class="g">${x}</span><span class="bar"><i style="width:${(row[j]/mx*100).toFixed(2)}%"></i></span><span class="v">${pc(row[j])}</span></div>`).join('');
+}
+$('mg').addEventListener('change',renderMig);$('my').addEventListener('input',renderMig);
+
+/* fund */
+const FG=['AAA','AA','A','BBB','BB'];
+let W=st.w||[10,35,35,15,5];
+function wInputs(){$('wins').innerHTML=FG.map((g,i)=>`<label for="w${i}">${g}</label><input type="number" id="w${i}" min="0" max="100" step="1" value="${W[i]}">`).join('');}
+function proj(M){const tot=W.reduce((a,b)=>a+b,0)||1;let v=[...W.map(x=>x/tot),0,0,0];const out=[];for(let t=0;t<4;t++){if(t)v=vm(v,M);out.push(v.slice(4).reduce((a,b)=>a+b,0))}return out}
+function drawFund(){
+ const tot=W.reduce((a,b)=>a+b,0);$('wsum').textContent=`Total ${tot}%`+(tot!==100?' — will be scaled to 100%':'');$('wsum').className='wsum'+(tot!==100?' bad':'');
+ const S={base:proj(D.M.base),longrun:proj(D.M.longrun),inc:proj(D.M.inc)};
+ $('fbig').innerHTML=`<div><b>${pc(S.base[0],1)}</b><span>below BBB today</span></div><div><b>${pc(S.base[3],1)}</b><span>in 3 yrs, base</span></div><div class="r"><b>${pc(S.inc[3],1)}</b><span>in 3 yrs, incl. INC</span></div>`;
+ const s=$('fsvg'),Wd=s.clientWidth,H=s.clientHeight;if(!Wd)return;
+ const L=52,R=16,T=20,B=40,mx=Math.max(...S.inc,.01)*1.15;
+ const x=t=>L+(Wd-L-R)*t/3,y=v=>T+(H-T-B)*(1-v/mx);
+ const col={base:'var(--ink)',longrun:'var(--mut)',inc:'var(--red)'};
+ let h='';for(let k=0;k<=4;k++){const v=mx*k/4;h+=`<line x1="${L}" x2="${Wd-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${(v*100).toFixed(Wd<520?0:1)}%</text>`}
+ for(let t=0;t<4;t++)h+=`<text x="${x(t)}" y="${H-14}" text-anchor="${t===0?'start':t===3?'end':'middle'}" font-size="12" fill="var(--mut)">${t?('Year '+t):'Today'}</text>`;
+ for(const k in S){h+=`<polyline fill="none" stroke="${col[k]}" stroke-width="3" points="${S[k].map((v,t)=>x(t)+','+y(v)).join(' ')}"/>`+S[k].map((v,t)=>`<circle cx="${x(t)}" cy="${y(v)}" r="4.5" fill="${col[k]}"/>`).join('')}
+ h+=`<text x="${x(3)-6}" y="${y(S.inc[3])-10}" text-anchor="end" font-size="13" font-weight="700" fill="var(--red)">${pc(S.inc[3],1)}</text>`;
+ s.innerHTML=h;
+}
+wInputs();
+$('wins').addEventListener('input',e=>{const i=+e.target.id.slice(1);W[i]=Math.max(0,+e.target.value||0);st.w=W;save();drawFund()});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;W=b.dataset.p.split(',').map(Number);st.w=W;save();wInputs();drawFund()});
+const fro=new ResizeObserver(()=>drawFund());fro.observe($('fsvg'));
+
+/* model */
+const sig=z=>1/(1+Math.exp(-z));
+function model(c){
+ const d=c.icr-c.icr_prev,rev=c.rev,x=[d,rev,Math.log(Math.max(c.gear,.01)),c.neg?1:0,c.liq?1:0,c.icr];
+ const p=sig(D.b0+x.reduce((s,v,i)=>s+v*D.coef[i],0));
+ const fl=[{on:d<0,t:'Interest coverage fell',s:`${c.icr_prev.toFixed(2)}x → ${c.icr.toFixed(2)}x`},
+  {on:rev<.05,t:'Revenue grew less than 5%',s:`growth ${(rev*100).toFixed(1)}%`},
+  {on:!!c.neg,t:'Negative outlook before review',s:c.neg?'yes':'no'},
+  {on:!!c.liq,t:'Liquidity Stretched or Poor',s:c.liqTxt||(c.liq?'weak':'fine')}];
+ return{p,fl,n:fl.filter(f=>f.on).length}}
+const band=p=>p>=.6?['High','var(--red)']:p>=.35?['Watch','var(--ink)']:['Low','var(--mut)'];
+function renderChk(){
+ const lq=$('lq').value,c={icr_prev:+$('ip').value||0,icr:+$('ic').value||0,rev:(+$('rc').value||0)/Math.max(+$('rp').value||1,1)-1,gear:+$('gr').value||.01,neg:$('ng').checked,liq:lq==='Stretched'||lq==='Poor',liqTxt:lq};
+ const m=model(c),[bl,bc]=band(m.p);
+ $('cbig').innerHTML=`<div><b style="color:${bc}">${Math.round(m.p*100)}</b><span>downgrade score / 100</span></div><div><b>${m.n}<span style="font-size:.5em;color:var(--mut)">/4</span></b><span>red flags</span></div><div><b><span class="tag" style="color:${bc};font-size:.4em;vertical-align:middle">${bl}</span></b><span>risk band</span></div>`;
+ $('gi').style.width=(m.p*100).toFixed(1)+'%';$('gi').style.background=bc;
+ $('flist').innerHTML=m.fl.map(f=>`<li class="${f.on?'on':''}"><b>${f.on?'●':'○'}</b><span>${f.t}<small>${esc(f.s)}</small></span></li>`).join('');
+}
+$('cf').addEventListener('input',renderChk);$('cf').addEventListener('submit',e=>e.preventDefault());
+
+/* watchlist */
+const C=D.companies.map(c=>{const m=model({...c,rev:c.rev/100});return{...c,flags:m.n,score:Math.round(m.p*100)}});
+let sk='score',sd=-1;
+function renderW(){
+ const q=$('q').value.trim().toLowerCase();
+ const rows=C.filter(c=>!q||(c.name+' '+c.sector).toLowerCase().includes(q)).sort((a,b)=>(a[sk]>b[sk]?1:a[sk]<b[sk]?-1:0)*sd);
+ document.querySelector('#wt tbody').innerHTML=rows.length?rows.map(c=>`<tr><td><b>${esc(c.name.replace(' (synthetic)',''))}</b><br><small style="color:var(--mut)">${esc(c.sector)}</small></td><td>${esc(c.grade)}${c.neg?' <small class="hi">Neg</small>':''}</td><td class="n">${c.icr_prev.toFixed(2)} → ${c.icr.toFixed(2)}</td><td class="n">${c.rev.toFixed(1)}%</td><td class="n">${c.flags}</td><td class="n ${c.score>=60?'hi':''}">${c.score}</td><td><button type="button" data-n="${esc(c.name)}">Check</button></td></tr>`).join(''):`<tr><td colspan="7">No company matches.</td></tr>`;
+}
+document.querySelector('#wt thead').addEventListener('click',e=>{const th=e.target.closest('th[data-s]');if(!th)return;const k=th.dataset.s;sd=k===sk?-sd:(k==='name'||k==='grade'?1:-1);sk=k;renderW()});
+$('q').addEventListener('input',renderW);
+document.querySelector('#wt tbody').addEventListener('click',e=>{const b=e.target.closest('button[data-n]');if(!b)return;const c=C.find(x=>x.name===b.dataset.n);
+ $('ip').value=c.icr_prev;$('ic').value=c.icr;$('rp').value=100;$('rc').value=(100+c.rev).toFixed(1);$('gr').value=c.gear;$('ng').checked=c.neg;$('lq').value=c.liq?'Stretched':'Adequate';
+ $('cname').textContent=c.name.replace(' (synthetic)','')+' (synthetic, revenue indexed to 100)';renderChk();location.hash='checker'});
+
+renderMig();renderChk();renderW();route();
+}
+</script>
+</body></html>
